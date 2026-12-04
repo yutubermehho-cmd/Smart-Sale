@@ -1,0 +1,6 @@
+{
+  "name": "Smart Deals India",
+  "description": "Compare verified product prices across Flipkart, Amazon India, Meesho, Myntra, AJIO, Tata CLiQ, and Croma with Gemini-assisted search and cross-store matching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

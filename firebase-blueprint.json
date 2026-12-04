@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A tracked retail product in Smart Deals India with multi-store pricing offers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document slug ID matching ^[a-zA-Z0-9_-]+$",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full product title",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "brand": {
+          "type": "string",
+          "description": "Manufacturer or brand name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "description": "Model number or SKU identifier",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category",
+          "enum": ["Mobiles", "Electronics", "Shoes", "Fashion", "Home"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Optional product image URL",
+          "maxLength": 600
+        },
+        "shortSummary": {
+          "type": "string",
+          "description": "Brief product summary",
+          "maxLength": 400
+        },
+        "isTrending": {
+          "type": "boolean"
+        },
+        "isBestDeal": {
+          "type": "boolean"
+        },
+        "isDemoData": {
+          "type": "boolean"
+        },
+        "specs": {
+          "type": "array",
+          "description": "Bounded list (max 12) of {label, value} specification maps"
+        },
+        "offers": {
+          "type": "array",
+          "description": "Bounded list (1 to 14) of store offer maps across Indian marketplaces"
+        },
+        "priceHistoryNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "model",
+        "category",
+        "imageUrl",
+        "shortSummary",
+        "isTrending",
+        "isBestDeal",
+        "isDemoData",
+        "specs",
+        "offers",
+        "priceHistoryNote",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WishlistEntry": {
+      "title": "WishlistEntry",
+      "description": "User-saved product reference stored under users/{userId}/wishlist/{productId}",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["productId", "ownerUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed admin allowlist marker document",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable products catalog managed exclusively by verified admins."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistEntry" },
+      "description": "Private per-user wishlist entries restricted strictly to the owning authenticated user."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin allowlist documents; client writes are always denied."
+    }
+  }
+}

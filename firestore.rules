@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'devn21739@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['Mobiles', 'Electronics', 'Shoes', 'Fashion', 'Home'];
+    }
+
+    function isValidOfferMap(offer) {
+      return offer is map
+        && offer.keys().hasAll([
+          'storeId',
+          'status',
+          'priceInr',
+          'mrpInr',
+          'deliveryChargeInr',
+          'verifiedDiscountPct',
+          'lastUpdated',
+          'sellerNote',
+          'productUrl'
+        ])
+        && offer.keys().hasOnly([
+          'storeId',
+          'status',
+          'priceInr',
+          'mrpInr',
+          'deliveryChargeInr',
+          'verifiedDiscountPct',
+          'lastUpdated',
+          'sellerNote',
+          'productUrl'
+        ])
+        && offer.storeId in ['flipkart', 'amazon', 'meesho', 'myntra', 'ajio', 'tatacliq', 'croma']
+        && offer.status in ['available', 'out_of_stock', 'unavailable']
+        && (offer.priceInr == null || (offer.priceInr is number && offer.priceInr >= 0 && offer.priceInr <= 10000000))
+        && (offer.mrpInr == null || (offer.mrpInr is number && offer.mrpInr >= 0 && offer.mrpInr <= 10000000))
+        && (offer.deliveryChargeInr == null || (offer.deliveryChargeInr is number && offer.deliveryChargeInr >= 0 && offer.deliveryChargeInr <= 100000))
+        && (offer.verifiedDiscountPct == null || (offer.verifiedDiscountPct is number && offer.verifiedDiscountPct >= 0 && offer.verifiedDiscountPct <= 99))
+        && offer.lastUpdated is string && offer.lastUpdated.size() <= 80
+        && offer.sellerNote is string && offer.sellerNote.size() <= 200
+        && offer.productUrl is string && offer.productUrl.size() <= 600;
+    }
+
+    function isValidSpecMap(spec) {
+      return spec is map
+        && spec.keys().hasAll(['label', 'value'])
+        && spec.keys().hasOnly(['label', 'value'])
+        && spec.label is string && spec.label.size() >= 1 && spec.label.size() <= 60
+        && spec.value is string && spec.value.size() >= 1 && spec.value.size() <= 200;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'brand',
+          'model',
+          'category',
+          'imageUrl',
+          'shortSummary',
+          'isTrending',
+          'isBestDeal',
+          'isDemoData',
+          'specs',
+          'offers',
+          'priceHistoryNote',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'brand',
+          'model',
+          'category',
+          'imageUrl',
+          'shortSummary',
+          'isTrending',
+          'isBestDeal',
+          'isDemoData',
+          'specs',
+          'offers',
+          'priceHistoryNote',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 200
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && isValidCategory(data.category)
+        && data.imageUrl is string && data.imageUrl.size() <= 600
+        && data.shortSummary is string && data.shortSummary.size() <= 400
+        && data.isTrending is bool
+        && data.isBestDeal is bool
+        && data.isDemoData is bool
+        && data.specs is list && data.specs.size() <= 12
+        && (data.specs.size() == 0 || isValidSpecMap(data.specs[0]))
+        && data.offers is list && data.offers.size() >= 1 && data.offers.size() <= 14
+        && isValidOfferMap(data.offers[0])
+        && data.priceHistoryNote is string && data.priceHistoryNote.size() <= 200
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'brand',
+          'model',
+          'category',
+          'imageUrl',
+          'shortSummary',
+          'isTrending',
+          'isBestDeal',
+          'specs',
+          'offers',
+          'priceHistoryNote',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /users/{userId}/wishlist/{productId} {
+      allow get: if isVerifiedUser() && request.auth.uid == userId && isValidId(productId);
+      allow list: if isVerifiedUser() && request.auth.uid == userId && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidId(productId)
+        && request.resource.data.keys().hasAll(['productId', 'ownerUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['productId', 'ownerUid', 'createdAt'])
+        && request.resource.data.productId == productId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && request.auth.uid == userId && isValidId(productId);
+    }
+  }
+}
